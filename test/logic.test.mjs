@@ -232,3 +232,14 @@ test("passage reading speaks punctuation names and keeps the written marks", () 
   assert.match(html, /playMandarinText\(dictationSpeech\(part\.w\)/);
   assert.match(html, /return playMandarinText\(item\.w, rate\)/);
 });
+
+test("practice can pause and resume without skipping ahead", () => {
+  assert.match(html, /id="pauseBtn"/);
+  assert.match(html, /id="pauseDock"/);
+  assert.match(html, /function toggleReadPause/);
+  assert.match(html, /已暫停。寫完可以撳「繼續」。/);
+  assert.match(html, /playCurrent\(\{ replayPart: true \}\)/);
+  assert.match(html, /await playSentenceDictation\(item, token, times, rate, startPart\)/);
+  assert.match(html, /id="pauseBtn"[^>]*>暫停</);
+  assert.match(html, /id="pauseDock"[^>]*>暫停</);
+});
