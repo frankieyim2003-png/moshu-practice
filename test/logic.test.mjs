@@ -140,7 +140,47 @@ test("slow replay is slower than the chosen rate", () => {
   assert.ok(slowRate(1) < 1);
 });
 
-test("no invented school sentences", () => {
-  assert.match(html, /const SENTENCES = \[\];/);
-  assert.equal(html.includes("官方句子未加入") || html.includes("未有官方句子"), true);
+const DEC16_WORDS = [
+  "時尚", "高聳", "莊嚴", "獨特", "氣派", "威武", "目不暇接", "興致勃勃", "煩囂",
+  "簡潔", "典雅", "寧靜", "喧鬧", "古舊", "精美", "門庭若市", "截然不同", "不知不覺"
+];
+const DEC16_PARAGRAPH = "這個日夜煩囂的廣場，佈滿熙來攘往的遊人。我們踏在用黑、白碎石砌成波浪紋圖案地上，彷彿置身海上，隨着人潮向前湧去，感到很有趣。狹長的廣場中央有一座噴泉，站在這裏，我們彷彿到了從前的歐洲，周圍有多座被列為世界文化遺產的歐陸式建築物。";
+
+function jsonLine(prefix) {
+  const line = html.split("\n").find(l => l.startsWith(prefix));
+  assert.ok(line, prefix + " missing");
+  return line;
+}
+
+function quotedWords(line) {
+  return [...line.matchAll(/"w": "([^"]*)"/g)].map(m => m[1]);
+}
+
+test("16 December words are a separate Mandarin scope", () => {
+  assert.match(html, /data-scope="1">第一次</);
+  assert.match(html, /data-scope="2">第二次</);
+  assert.match(html, /data-scope="16">12月16日</);
+  const line = jsonLine("const DEC16_WORDS");
+  assert.deepEqual(quotedWords(line), DEC16_WORDS);
+  assert.deepEqual([...line.matchAll(/"set": (\d+)/g)].map(m => Number(m[1])), Array(18).fill(16));
+  assert.equal(line.split("data:audio/mpeg;base64,").length - 1, 18);
+  assert.equal(line.includes('"a": null'), false);
+  const head = Buffer.from(line.match(/base64,([A-Za-z0-9+/=]+)/)[1].slice(0, 8), "base64");
+  assert.equal(head[0], 0xff);
+  assert.equal(head[1], 0xf3);
+  assert.match(html, /return ITEMS\.concat\(DEC16_WORDS\)/);
+});
+
+test("official sentence is only the supplied 16 December paragraph", () => {
+  const line = jsonLine("const SENTENCES");
+  assert.deepEqual(quotedWords(line), [DEC16_PARAGRAPH]);
+  assert.deepEqual([...line.matchAll(/"set": (\d+)/g)].map(m => Number(m[1])), [16]);
+  assert.equal(line.split("data:audio/mpeg;base64,").length - 1, 1);
+  assert.equal(line.includes('"a": null'), false);
+  const head = Buffer.from(line.match(/base64,([A-Za-z0-9+/=]+)/)[1].slice(0, 8), "base64");
+  assert.equal(head[0], 0xff);
+  assert.equal(head[1], 0xf3);
+  assert.equal(html.includes("未有官方句子"), true);
+  assert.equal(html.includes("官方句子未加入"), true);
+  assert.equal(html.includes("const SENTENCES = [];"), false);
 });
