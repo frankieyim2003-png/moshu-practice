@@ -17,14 +17,14 @@ vm.runInContext(marker[1] + `
 this.api = {
   cleanItemLine, parseItemLines, looksLikeSentence, splitClauses, alignChars,
   isPunctChar, classifyOCR, answersMatch, stripPunct, slowRate, shouldUseSlots,
-  usesSentenceUI, expectedLen,
+  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs,
   setPunct(on) { punctMatch = !!on; }
 };
 `, context);
 const {
   cleanItemLine, parseItemLines, looksLikeSentence, splitClauses, alignChars,
   isPunctChar, classifyOCR, answersMatch, stripPunct, slowRate, shouldUseSlots,
-  usesSentenceUI, expectedLen, setPunct
+  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs, setPunct
 } = context.api;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -173,9 +173,12 @@ test("16 December words are a separate Mandarin scope", () => {
 
 test("official sentence is only the supplied 16 December paragraph", () => {
   const line = jsonLine("const SENTENCES");
-  assert.deepEqual(quotedWords(line), [DEC16_PARAGRAPH]);
+  const words = quotedWords(line);
+  assert.equal(words[0], DEC16_PARAGRAPH);
+  assert.equal(words.slice(1).join(""), DEC16_PARAGRAPH);
+  assert.ok(words.slice(1).some(part => part.includes("黑、白")));
   assert.deepEqual([...line.matchAll(/"set": (\d+)/g)].map(m => Number(m[1])), [16]);
-  assert.equal(line.split("data:audio/mpeg;base64,").length - 1, 1);
+  assert.equal(line.split("data:audio/mpeg;base64,").length - 1, words.length);
   assert.equal(line.includes('"a": null'), false);
   const head = Buffer.from(line.match(/base64,([A-Za-z0-9+/=]+)/)[1].slice(0, 8), "base64");
   assert.equal(head[0], 0xff);
@@ -183,4 +186,20 @@ test("official sentence is only the supplied 16 December paragraph", () => {
   assert.equal(html.includes("未有官方句子"), true);
   assert.equal(html.includes("官方句子未加入"), true);
   assert.equal(html.includes("const SENTENCES = [];"), false);
+  assert.equal(html.includes("未能分句"), false);
+});
+
+test("sentence dictation pauses after each clause", () => {
+  const parts = plain(dictationParts(DEC16_PARAGRAPH));
+  assert.equal(parts.join(""), DEC16_PARAGRAPH);
+  assert.ok(parts.length >= 8);
+  assert.ok(parts.some(part => part.includes("黑、白")));
+  assert.ok(parts.every(part => !part.endsWith("、")));
+  assert.equal(dictationPauseMs("站在這裏，"), 2500);
+  assert.equal(dictationPauseMs("這個日夜煩囂的廣場，"), 4950);
+  assert.equal(dictationPauseMs("佈滿熙來攘往的遊人。"), 7200);
+  assert.ok(dictationPauseMs("佈滿熙來攘往的遊人。") > dictationPauseMs("這個日夜煩囂的廣場，"));
+  assert.match(html, /id="passage"/);
+  assert.match(html, /完整課文/);
+  assert.match(html, /停一停，等小朋友寫呢一段/);
 });
