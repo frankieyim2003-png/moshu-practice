@@ -17,14 +17,14 @@ vm.runInContext(marker[1] + `
 this.api = {
   cleanItemLine, parseItemLines, looksLikeSentence, splitClauses, alignChars,
   isPunctChar, classifyOCR, answersMatch, stripPunct, slowRate, shouldUseSlots,
-  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs, dictationSpeech,
+  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs, dictationSpeech, readAgainStartPart,
   setPunct(on) { punctMatch = !!on; }
 };
 `, context);
 const {
   cleanItemLine, parseItemLines, looksLikeSentence, splitClauses, alignChars,
   isPunctChar, classifyOCR, answersMatch, stripPunct, slowRate, shouldUseSlots,
-  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs, dictationSpeech, setPunct
+  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs, dictationSpeech, readAgainStartPart, setPunct
 } = context.api;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -238,8 +238,17 @@ test("practice can pause and resume without skipping ahead", () => {
   assert.match(html, /id="pauseDock"/);
   assert.match(html, /function toggleReadPause/);
   assert.match(html, /已暫停。寫完可以撳「繼續」。/);
-  assert.match(html, /playCurrent\(\{ replayPart: true \}\)/);
-  assert.match(html, /await playSentenceDictation\(item, token, times, rate, startPart\)/);
   assert.match(html, /id="pauseBtn"[^>]*>暫停</);
   assert.match(html, /id="pauseDock"[^>]*>暫停</);
+});
+
+test("read again restarts the whole passage from the first clause", () => {
+  assert.equal(readAgainStartPart(), 0);
+  assert.equal(readAgainStartPart(9), 0);
+  assert.match(html, /\$\("play"\)\.onclick = \(\) => playCurrent\(\)/);
+  assert.match(html, /\$\("playDock"\)\.onclick = \(\) => playCurrent\(\)/);
+  assert.match(html, /playSentenceDictation\(item, token, times, rate, readAgainStartPart\(\)\)/);
+  assert.equal(html.includes("replayPart"), false);
+  assert.equal(html.includes("activePartIndex"), false);
+  assert.match(html, /讀完。可以再讀，或者去下一題。/);
 });

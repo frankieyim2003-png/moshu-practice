@@ -725,6 +725,10 @@ const PUNCT_SPOKEN = [
   ["》", "後書名號"]
 ];
 
+function readAgainStartPart() {
+  return 0;
+}
+
 function dictationSpeech(text) {
   const src = String(text || "");
   let out = "";
@@ -768,7 +772,6 @@ try { audio.preservesPitch = true; } catch (_) {}
 try { audio.webkitPreservesPitch = true; } catch (_) {}
 let playToken = 0;
 let readPaused = false;
-let activePartIndex = 0;
 let statusBeforePause = "";
 const pauseSleepers = new Set();
 let audioGen = 0;
@@ -1640,7 +1643,6 @@ async function playSentenceDictation(item, token, times, rate, startPart) {
   const from = Math.max(0, Math.min(startPart || 0, Math.max(0, parts.length - 1)));
   for (let c = from; c < parts.length; c++) {
     if (token !== playToken) return;
-    activePartIndex = c;
     markReadPart(c);
     for (let i = 0; i < times; i++) {
       if (token !== playToken) return;
@@ -1660,11 +1662,9 @@ async function playSentenceDictation(item, token, times, rate, startPart) {
   if (!ttsFallbackActive) setPlayStatus("讀完。可以再讀，或者去下一題。");
 }
 
-async function playCurrent(opts) {
+async function playCurrent() {
   const item = queue[idx];
   if (!item) return;
-  const replayPart = !!(opts && opts.replayPart);
-  const startPart = replayPart ? activePartIndex : 0;
   clearReadPause();
   const token = ++playToken;
   try { audio.pause(); } catch (_) {}
@@ -1674,11 +1674,9 @@ async function playCurrent(opts) {
   const times = repeatCount;
   const rate = playbackRate;
   if (usesSentenceUI(item)) {
-    if (!replayPart) activePartIndex = 0;
-    await playSentenceDictation(item, token, times, rate, startPart);
+    await playSentenceDictation(item, token, times, rate, readAgainStartPart());
     return;
   }
-  activePartIndex = 0;
   setPlayStatus(item.a ? "" : "讀緊普通話…");
   for (let i = 0; i < times; i++) {
     if (token !== playToken) return;
@@ -2434,8 +2432,8 @@ $("start").onclick = () => {
   renderQuestion();
 };
 
-$("play").onclick = () => playCurrent({ replayPart: true });
-$("playDock").onclick = () => playCurrent({ replayPart: true });
+$("play").onclick = () => playCurrent();
+$("playDock").onclick = () => playCurrent();
 $("pauseBtn").onclick = () => toggleReadPause();
 $("pauseDock").onclick = () => toggleReadPause();
 
