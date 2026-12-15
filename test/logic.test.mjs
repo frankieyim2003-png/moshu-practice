@@ -17,14 +17,14 @@ vm.runInContext(marker[1] + `
 this.api = {
   cleanItemLine, parseItemLines, looksLikeSentence, splitClauses, alignChars,
   isPunctChar, classifyOCR, answersMatch, stripPunct, slowRate, shouldUseSlots,
-  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs,
+  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs, dictationSpeech,
   setPunct(on) { punctMatch = !!on; }
 };
 `, context);
 const {
   cleanItemLine, parseItemLines, looksLikeSentence, splitClauses, alignChars,
   isPunctChar, classifyOCR, answersMatch, stripPunct, slowRate, shouldUseSlots,
-  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs, setPunct
+  usesSentenceUI, expectedLen, dictationParts, dictationPauseMs, dictationSpeech, setPunct
 } = context.api;
 
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -202,4 +202,33 @@ test("sentence dictation pauses after each clause", () => {
   assert.match(html, /id="passage"/);
   assert.match(html, /完整課文/);
   assert.match(html, /停一停，等小朋友寫呢一段/);
+});
+
+test("passage reading speaks punctuation names and keeps the written marks", () => {
+  assert.equal(dictationSpeech("這個日夜煩囂的廣場，"), "這個日夜煩囂的廣場，逗號");
+  assert.equal(dictationSpeech("佈滿熙來攘往的遊人。"), "佈滿熙來攘往的遊人。句號");
+  assert.equal(
+    dictationSpeech("我們踏在用黑、白碎石砌成波浪紋圖案地上，"),
+    "我們踏在用黑、頓號白碎石砌成波浪紋圖案地上，逗號"
+  );
+  assert.equal(dictationSpeech("站在這裏，"), "站在這裏，逗號");
+  assert.equal(dictationSpeech("你完成功課了嗎？"), "你完成功課了嗎？問號");
+  assert.equal(dictationSpeech("真好看！"), "真好看！感嘆號");
+  assert.equal(dictationSpeech("注意；下一句：開始。"), "注意；分號下一句：冒號開始。句號");
+  assert.equal(dictationSpeech("「小朋友」說：『你好。』"), "「前引號小朋友」後引號說：冒號『前單引號你好。句號』後單引號");
+  assert.equal(dictationSpeech("他說：“你好。”"), "他說：冒號“前引號你好。句號”後引號");
+  assert.equal(dictationSpeech("（澳門）"), "（前括號澳門）後括號");
+  assert.equal(dictationSpeech("《桂林山水》"), "《前書名號桂林山水》後書名號");
+  assert.equal(dictationSpeech("想了很久……才說。"), "想了很久……省略號才說。句號");
+  assert.equal(dictationSpeech("原因——天氣。"), "原因——破折號天氣。句號");
+  const spoken = dictationParts(DEC16_PARAGRAPH).map(dictationSpeech);
+  assert.equal(spoken.join("").split("頓號").length - 1, 1);
+  assert.equal(spoken.join("").split("逗號").length - 1, 7);
+  assert.equal(spoken.join("").split("句號").length - 1, 3);
+  assert.equal(DEC16_PARAGRAPH.includes("彷彿"), true);
+  assert.equal(DEC16_PARAGRAPH.includes("這裏"), true);
+  assert.equal(DEC16_PARAGRAPH.includes("從彿"), false);
+  assert.equal(DEC16_PARAGRAPH.includes("這裡"), false);
+  assert.match(html, /playMandarinText\(dictationSpeech\(part\.w\)/);
+  assert.match(html, /return playMandarinText\(item\.w, rate\)/);
 });
