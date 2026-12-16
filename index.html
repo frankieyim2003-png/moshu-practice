@@ -8,7 +8,7 @@
   :root { --bg:#fff8f0; --card:#fff; --ink:#1f2937; --muted:#6b7280; --brand:#2563eb; --ok:#15803d; --bad:#b91c1c; --tile:#fef3c7; --tileBorder:#f59e0b; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: "PingFang TC","Noto Sans TC",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
-  .wrap { max-width:480px; margin:0 auto; padding:16px 16px calc(110px + env(safe-area-inset-bottom)); }
+  .wrap { max-width:480px; margin:0 auto; padding:16px 16px calc(24px + env(safe-area-inset-bottom)); }
   h1 { font-size:1.35rem; margin:8px 0 4px; }
   .sub { color:var(--muted); font-size:.92rem; margin-bottom:16px; }
   .card { background:var(--card); border-radius:16px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:12px; }
@@ -119,11 +119,8 @@
   .play-row .btn { flex:1; width:auto; font-size:1.15rem; font-weight:700; padding:16px 8px; }
   .pause-btn { background:#fef3c7; color:#92400e; border:1px solid #f59e0b; }
   .pause-btn.is-paused { background:var(--brand); color:#fff; border-color:var(--brand); }
-  .dock {
-    position:fixed; left:0; right:0; bottom:0; background:rgba(255,248,240,.96);
-    border-top:1px solid #e5e7eb; padding:10px 16px calc(18px + env(safe-area-inset-bottom));
-  }
-  .dock-inner { max-width:480px; margin:0 auto; }
+  #rateSegP, #repeatSegP { flex-wrap:nowrap; }
+  #rateSegP .btn, #repeatSegP .btn { flex:1; min-height:48px; padding:12px 4px; text-align:center; }
   label.chk { display:flex; align-items:center; gap:8px; margin:8px 0; font-size:.95rem; }
   .hidden { display:none !important; }
   .settings-grid { display:grid; gap:10px; margin-top:8px; }
@@ -283,13 +280,9 @@
       </div>
       <p class="hint hidden" id="tilesBlockedHintP">句子唔用認字（字粒）。請用書寫或紙上。</p>
       <p class="hint" id="practiceHint">詞語喺上面。你可以自己讀，或者聽錄音。唔使打字，撳「下一題」繼續。</p>
-      <div class="play-row">
-        <button type="button" class="btn pause-btn" id="pauseBtn" aria-pressed="false">暫停</button>
-        <button type="button" class="btn primary" id="play">🔊 再讀一次</button>
-      </div>
       <p id="playStatus" class="play-status hint" aria-live="polite"></p>
 
-      <div class="settings-grid" style="margin:10px 0">
+      <div class="settings-grid" id="practiceSettings" style="margin:10px 0">
         <div>
           <div class="settings-label">速度</div>
           <div class="row seg compact" id="rateSegP">
@@ -308,6 +301,11 @@
           </div>
         </div>
       </div>
+      <div class="play-row">
+        <button type="button" class="btn pause-btn" id="pauseBtn" aria-pressed="false">暫停</button>
+        <button type="button" class="btn primary" id="play">🔊 再讀一次</button>
+      </div>
+      <button type="button" class="btn big hidden" id="nextClause">下一段</button>
       <label class="chk" id="blurPracticeWrap"><input type="checkbox" id="blurModeP"/> 朦字模式</label>
       <label class="chk" id="lenHintPracticeWrap"><input type="checkbox" id="lenHintP" checked/> 顯示字數提示</label>
       <div id="sentOptPractice" class="hidden">
@@ -370,15 +368,6 @@
     <button type="button" class="btn primary big" id="retryMiss">重練錯題</button>
     <button type="button" class="btn big" id="again" style="margin-top:8px">再來一次</button>
     <button type="button" class="btn big" id="endHome" style="margin-top:8px">返回</button>
-  </div>
-</div>
-
-<div class="dock" id="dock" hidden>
-  <div class="dock-inner">
-    <div class="play-row">
-      <button type="button" class="btn pause-btn" id="pauseDock" aria-pressed="false">暫停</button>
-      <button type="button" class="btn primary" id="playDock">🔊 再讀一次</button>
-    </div>
   </div>
 </div>
 
@@ -772,6 +761,7 @@ try { audio.preservesPitch = true; } catch (_) {}
 try { audio.webkitPreservesPitch = true; } catch (_) {}
 let playToken = 0;
 let readPaused = false;
+let currentClause = 0;
 let statusBeforePause = "";
 const pauseSleepers = new Set();
 let audioGen = 0;
@@ -877,11 +867,21 @@ function syncContent() {
   });
 }
 
+function applyPlaybackRate(rate) {
+  const r = Number(rate);
+  if (!(r > 0)) return;
+  try { audio.preservesPitch = true; } catch (_) {}
+  try { audio.webkitPreservesPitch = true; } catch (_) {}
+  try { audio.defaultPlaybackRate = r; } catch (_) {}
+  try { audio.playbackRate = r; } catch (_) {}
+}
+
 function setRate(v) {
   playbackRate = parseFloat(v);
   localStorage.setItem(LS_RATE, String(playbackRate));
   syncSeg($("rateSeg"), "rate", String(playbackRate));
   syncSeg($("rateSegP"), "rate", String(playbackRate));
+  applyPlaybackRate(playbackRate);
 }
 
 function setRepeat(v) {
@@ -1049,8 +1049,8 @@ function updatePracticeHint() {
   if (!hint) return;
   const sentence = queue[idx] && usesSentenceUI(queue[idx]);
   hint.textContent = sentence
-    ? "完整課文喺上面。錄音逐段讀，每段之後停一停，等小朋友寫。唔使打字，撳「下一題」去下一段落。"
-    : "詞語喺上面。你可以自己讀，或者聽錄音。唔使打字，撳「下一題」繼續。";
+    ? "完整課文喺上面。撳「下一段」去下一句。暫停停喺而家，再讀一次由頭讀成篇。速度會即時變。"
+    : "詞語喺上面。你可以自己讀，或者聽錄音。唔使打字。速度會即時變。";
 }
 
 function updateCustomCounts() {
@@ -1245,19 +1245,16 @@ function rebuildQueue(list) {
 
 function show(id) {
   ["home", "practice", "end"].forEach(x => $(x).classList.toggle("hidden", x !== id));
-  $("dock").hidden = id !== "practice";
   if (id !== "practice") stopPlayback();
   updateChrome();
 }
 
 function syncPauseButtons() {
-  ["pauseBtn", "pauseDock"].forEach(id => {
-    const btn = $(id);
-    if (!btn) return;
-    btn.textContent = readPaused ? "繼續" : "暫停";
-    btn.classList.toggle("is-paused", readPaused);
-    btn.setAttribute("aria-pressed", readPaused ? "true" : "false");
-  });
+  const btn = $("pauseBtn");
+  if (!btn) return;
+  btn.textContent = readPaused ? "繼續" : "暫停";
+  btn.classList.toggle("is-paused", readPaused);
+  btn.setAttribute("aria-pressed", readPaused ? "true" : "false");
 }
 
 function clearReadPause() {
@@ -1375,8 +1372,9 @@ function playAudioOnce(src, rate) {
     const token = playToken;
     try { audio.pause(); } catch (_) {}
     audio.src = src;
-    audio.playbackRate = rate;
     audio.currentTime = 0;
+    applyPlaybackRate(rate);
+    audio.onplaying = () => applyPlaybackRate(playbackRate);
     let settled = false;
     const done = () => {
       if (settled) return;
@@ -1398,7 +1396,10 @@ function playAudioOnce(src, rate) {
     audio.addEventListener("error", clearWatch, { once: true });
     const started = audio.play();
     if (started && typeof started.then === "function") {
-      started.then(() => holdAudioIfPaused()).catch(done);
+      started.then(() => {
+        applyPlaybackRate(playbackRate);
+        holdAudioIfPaused();
+      }).catch(done);
     } else holdAudioIfPaused();
   });
 }
@@ -1528,9 +1529,7 @@ function playSrcDetailed(src, rate) {
       }
       resolve(status);
     };
-    const applyRate = () => {
-      try { audio.playbackRate = rate; } catch (_) {}
-    };
+    const applyRate = () => applyPlaybackRate(playbackRate);
     try { audio.pause(); } catch (_) {}
     audio.onended = () => finish(token === playToken ? "ended" : "aborted");
     audio.onerror = () => {
@@ -1640,9 +1639,10 @@ function playPart(part, rate) {
 
 async function playSentenceDictation(item, token, times, rate, startPart) {
   const parts = sentenceParts(item);
-  const from = Math.max(0, Math.min(startPart || 0, Math.max(0, parts.length - 1)));
+  const from = Math.max(0, Math.min(Number(startPart) || 0, Math.max(0, parts.length - 1)));
   for (let c = from; c < parts.length; c++) {
     if (token !== playToken) return;
+    currentClause = c;
     markReadPart(c);
     for (let i = 0; i < times; i++) {
       if (token !== playToken) return;
@@ -1662,18 +1662,41 @@ async function playSentenceDictation(item, token, times, rate, startPart) {
   if (!ttsFallbackActive) setPlayStatus("讀完。可以再讀，或者去下一題。");
 }
 
-async function playCurrent() {
-  const item = queue[idx];
-  if (!item) return;
+function beginPlayback() {
   clearReadPause();
   const token = ++playToken;
   try { audio.pause(); } catch (_) {}
   if (window.speechSynthesis) {
     try { speechSynthesis.cancel(); } catch (_) {}
   }
+  return token;
+}
+
+function nextClause() {
+  const item = queue[idx];
+  if (!item || !usesSentenceUI(item)) return;
+  const parts = sentenceParts(item);
+  const next = currentClause + 1;
+  if (next >= parts.length) {
+    currentClause = parts.length;
+    beginPlayback();
+    markReadPart(-1);
+    setPlayStatus("讀完。可以再讀，或者去下一題。");
+    return;
+  }
+  currentClause = next;
+  const token = beginPlayback();
+  playSentenceDictation(item, token, repeatCount, playbackRate, next);
+}
+
+async function playCurrent() {
+  const item = queue[idx];
+  if (!item) return;
+  const token = beginPlayback();
   const times = repeatCount;
   const rate = playbackRate;
   if (usesSentenceUI(item)) {
+    currentClause = readAgainStartPart();
     await playSentenceDictation(item, token, times, rate, readAgainStartPart());
     return;
   }
@@ -1847,6 +1870,8 @@ function renderQuestion(autoPlay) {
   updateCheckBtn();
 
   renderRead(item);
+  const clauseBtn = $("nextClause");
+  if (clauseBtn) clauseBtn.classList.toggle("hidden", !sentence);
 
   if (autoPlay) playCurrent();
 }
@@ -2433,9 +2458,8 @@ $("start").onclick = () => {
 };
 
 $("play").onclick = () => playCurrent();
-$("playDock").onclick = () => playCurrent();
 $("pauseBtn").onclick = () => toggleReadPause();
-$("pauseDock").onclick = () => toggleReadPause();
+$("nextClause").onclick = () => nextClause();
 
 $("writeClear").onclick = clearWrite;
 $("writeSubmit").onclick = submitWrite;

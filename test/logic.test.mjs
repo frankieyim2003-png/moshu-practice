@@ -235,20 +235,44 @@ test("passage reading speaks punctuation names and keeps the written marks", () 
 
 test("practice can pause and resume without skipping ahead", () => {
   assert.match(html, /id="pauseBtn"/);
-  assert.match(html, /id="pauseDock"/);
+  assert.equal(html.includes("id=\"pauseDock\""), false);
+  assert.equal(html.includes("id=\"playDock\""), false);
   assert.match(html, /function toggleReadPause/);
   assert.match(html, /已暫停。寫完可以撳「繼續」。/);
   assert.match(html, /id="pauseBtn"[^>]*>暫停</);
-  assert.match(html, /id="pauseDock"[^>]*>暫停</);
+  assert.match(html, /\$\("pauseBtn"\)\.onclick = \(\) => toggleReadPause\(\)/);
 });
 
 test("read again restarts the whole passage from the first clause", () => {
   assert.equal(readAgainStartPart(), 0);
   assert.equal(readAgainStartPart(9), 0);
   assert.match(html, /\$\("play"\)\.onclick = \(\) => playCurrent\(\)/);
-  assert.match(html, /\$\("playDock"\)\.onclick = \(\) => playCurrent\(\)/);
   assert.match(html, /playSentenceDictation\(item, token, times, rate, readAgainStartPart\(\)\)/);
   assert.equal(html.includes("replayPart"), false);
   assert.equal(html.includes("activePartIndex"), false);
   assert.match(html, /讀完。可以再讀，或者去下一題。/);
+  assert.equal((html.match(/id="play"/g) || []).length, 1);
+});
+
+test("next clause is separate from pause and read again", () => {
+  assert.match(html, /id="nextClause"[^>]*>下一段</);
+  assert.match(html, /\$\("nextClause"\)\.onclick = \(\) => nextClause\(\)/);
+  assert.match(html, /function nextClause\(/);
+  assert.match(html, /playSentenceDictation\(item, token, repeatCount, playbackRate, next\)/);
+  assert.notEqual(
+    html.match(/\$\("nextClause"\)\.onclick = \(\) => ([^;]+);/)[1],
+    "playCurrent()"
+  );
+  assert.notEqual(
+    html.match(/\$\("pauseBtn"\)\.onclick = \(\) => ([^;]+);/)[1],
+    "playCurrent()"
+  );
+});
+
+test("speed applies to the clip that is already playing", () => {
+  assert.match(html, /function applyPlaybackRate\(rate\)/);
+  assert.match(html, /audio\.playbackRate = r/);
+  assert.match(html, /applyPlaybackRate\(playbackRate\)/);
+  assert.match(html, /audio\.onplaying = \(\) => applyPlaybackRate\(playbackRate\)/);
+  assert.match(html, /id="rateSegP"/);
 });
